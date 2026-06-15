@@ -1,9 +1,9 @@
-# Alkembic1
+# Alkembic Neo
 Alkembic PlugnPlay smart is utility tool exclusive for Smart Scrum Master who led their teams and automate mundane tasks
 
-Web : http://suryasticsai.github.io/Alkembic1
+Web : http://suryasticsai.github.io/alkembicneo
 
-Alkembic Ace Edition 
+Alkembic Neo Ace Edition 
 Version : 0.5.3
 Standard Release : April 2026
 OVERVIEW
@@ -45,7 +45,7 @@ WHAT’S NEW IN ACE v0.5.3
   - “Alkembic Ace” product naming
   - Version badge clarity across login, topbar, footer
 
-Alkembic Version 0.3
+Alkembic Neo Version 0.3
 👥 People Involved Field
 In the create/edit modal:
 Type a person's name → select one or more roles using the role chips → click + Add Person
