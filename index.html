@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <title>⚗ Alkembic Ace v2.1 – Super Console Edition</title>
+  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script src="utils.js"></script>
+  <script src="app.js"></script>
+  <script src="console.js"></script>
+</head>
+<body>
+  <!-- Setup screen -->
+  <div id="setupScreen" class="modal-overlay">
+    <div class="setup-card" id="setupContent"></div>
+  </div>
+
+  <!-- Hidden file input for import -->
+  <input type="file" id="importFileInput" accept=".json" style="display:none" onchange="importWorkspaceFile(event)">
+
+  <!-- Mobile sidebar -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+  <div class="sidebar" id="sidebar">
+    <h3>⚗ Alkembic</h3>
+    <button class="sidebar-item" data-view="dashboard" onclick="switchView('dashboard')"><span class="icon">📊</span>Dashboard</button>
+    <button class="sidebar-item" data-view="board" onclick="switchView('board')"><span class="icon">📋</span>Board</button>
+    <button class="sidebar-item" data-view="timeline" onclick="switchView('timeline')"><span class="icon">📅</span>Timeline</button>
+    <button class="sidebar-item" data-view="analytics" onclick="switchView('analytics')"><span class="icon">📈</span>Analytics</button>
+    <button class="sidebar-item" data-view="trash" onclick="switchView('trash')"><span class="icon">🗑</span>Trash</button>
+    <div style="height:1px;background:var(--bd);margin:12px 0;"></div>
+    <button class="sidebar-item" onclick="openSettings();toggleSidebar();"><span class="icon">⚙️</span>Settings</button>
+    <button class="sidebar-item" onclick="logout()"><span class="icon">🚪</span>Logout</button>
+  </div>
+
+  <!-- Main app -->
+  <div id="appContainer" style="display:none; flex-direction:column; height:100%;">
+    <div class="topbar">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <div class="logo" onclick="switchView('dashboard')">⚗ Alkembic <small style="font-size:0.62rem;color:var(--mu);margin-left:4px;">v2.1</small></div>
+      <div class="desktop-tabs" id="desktopNav">
+        <div class="tab active" data-view="dashboard" onclick="switchView('dashboard')">📊 Dashboard</div>
+        <div class="tab" data-view="board" onclick="switchView('board')">📋 Board</div>
+        <div class="tab" data-view="timeline" onclick="switchView('timeline')">📅 Timeline</div>
+        <div class="tab" data-view="analytics" onclick="switchView('analytics')">📈 Analytics</div>
+        <div class="tab" data-view="trash" onclick="switchView('trash')">🗑 Trash</div>
+      </div>
+      <button class="btn btn-sm btn-ghost" onclick="openSettings()">⚙️</button>
+      <div class="user-badge" id="ubadge" onclick="logout()" title="Click to logout">👤 <span id="userNameDisplay"></span></div>
+    </div>
+
+    <div class="main-area">
+      <!-- Dashboard view -->
+      <div id="view-dashboard" class="view active">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-bottom:16px;">
+          <div class="stat-card am"><h3 id="statCards">0</h3>Cards</div>
+          <div class="stat-card gr"><h3 id="statDone">0</h3>Done</div>
+          <div class="stat-card bl"><h3 id="statEvents">0</h3>Events</div>
+          <div class="stat-card pu"><h3 id="statImports">0</h3>Imports</div>
+          <div class="stat-card cy"><h3 id="statTrash">0</h3>Trash</div>
+        </div>
+        <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
+          <input type="file" id="fileImport" accept=".txt,.csv,.xlsx,.xls" onchange="handleFileImport(event)" hidden>
+          <button class="btn" onclick="document.getElementById('fileImport').click()">📄 Import Data</button>
+          <button class="btn btn-outline" onclick="exportTilesTable()">📋 Export CSV</button>
+        </div>
+        <div class="section-card" style="margin-bottom:16px;">
+          <h3 style="font-family:'Syne',sans-serif;font-size:1rem;margin-bottom:12px;">Data Overview</h3>
+          <canvas id="overviewChart" height="100"></canvas>
+        </div>
+        <div class="section-card" style="margin-bottom:16px;">
+          <h3 style="font-family:'Syne',sans-serif;font-size:1rem;margin-bottom:12px;">Imported Data (editable)</h3>
+          <div style="overflow-x:auto;"><table id="importedTable"><thead><tr><th>Label</th><th>Value</th></tr></thead><tbody></tbody></table></div>
+          <button class="btn btn-sm" onclick="saveEditableTable()" style="margin-top:8px;">💾 Save</button>
+        </div>
+        <div class="section-card">
+          <h3 style="font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--mu); margin-bottom:12px;">📜 Activity Feed</h3>
+          <div id="activityFeed"></div>
+        </div>
+      </div>
+
+      <!-- Board view -->
+      <div id="view-board" class="view">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:16px;">
+          <button class="btn" onclick="openCreateCard()">⊕ New Card</button>
+          <input type="text" id="kanbanSearch" placeholder="🔍 Search..." oninput="renderKanban()" style="padding:8px 14px;border:1px solid var(--bd);border-radius:20px;background:var(--ibg);color:var(--hd);font-size:0.85rem;min-width:160px;">
+          <span class="filter-chip active" data-filter="all" onclick="setFilter(this)">ALL</span>
+          <span class="filter-chip" data-filter="critical" onclick="setFilter(this)">🔴 CRIT</span>
+          <span class="filter-chip" data-filter="high" onclick="setFilter(this)">🟠 HIGH</span>
+          <span class="filter-chip" data-filter="medium" onclick="setFilter(this)">🟡 MED</span>
+          <span class="filter-chip" data-filter="low" onclick="setFilter(this)">🟢 LOW</span>
+          <select id="sortBy" onchange="renderKanban()" style="padding:7px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--ibg);color:var(--hd);font-size:0.8rem;">
+            <option value="priority">Priority</option>
+            <option value="date">Due Date</option>
+            <option value="alpha">A → Z</option>
+          </select>
+        </div>
+        <div class="kanban-board" id="kanbanBoard"></div>
+      </div>
+
+      <!-- Enhanced Timeline view -->
+      <div id="view-timeline" class="view">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+          <button class="btn btn-sm btn-outline" onclick="changeTimelineMonth(-1)">◀</button>
+          <span id="timelineMonth" style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;color:var(--hd);flex:1;text-align:center;"></span>
+          <button class="btn btn-sm btn-outline" onclick="changeTimelineMonth(1)">▶</button>
+          <input type="text" id="timelineFilter" placeholder="Filter..." oninput="renderTimeline()" style="padding:7px 12px;border:1px solid var(--bd);border-radius:20px;background:var(--ibg);color:var(--hd);font-size:0.82rem;width:140px;">
+          <button class="btn btn-sm btn-ghost" onclick="clearDateRange()">✕ Range</button>
+          <button class="btn btn-sm" onclick="exportICS()">📅 ICS</button>
+        </div>
+        <div id="rangeHint" class="hidden" style="padding:10px 16px;background:var(--card2);border:1px solid var(--cy);border-radius:10px;color:var(--cy);font-family:'JetBrains Mono',monospace;font-size:0.8rem;margin-bottom:12px;">📍 Click end date to create a ribbon card. Press Esc to cancel.</div>
+        <div class="cal-grid" id="timelineCalendar"></div>
+        <div class="section-card" style="margin-top:20px;">
+          <div style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;font-weight:600;color:var(--mu);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px;">Gantt View</div>
+          <div id="ganttView"></div>
+        </div>
+      </div>
+
+      <!-- Analytics view -->
+      <div id="view-analytics" class="view">
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <input type="file" id="dashImport" accept=".txt,.csv,.xlsx,.xls" onchange="handleDashImport(event)" hidden>
+          <button class="btn" onclick="document.getElementById('dashImport').click()">📄 Import</button>
+          <select id="chartType" style="padding:8px;background:var(--ibg);border:1px solid var(--bd);color:var(--hd);border-radius:6px;">
+            <option value="bar">Bar</option>
+            <option value="line">Line</option>
+            <option value="pie">Pie</option>
+            <option value="doughnut">Doughnut</option>
+          </select>
+          <button class="btn btn-outline" onclick="applyChartTypeToLast()">🔧 Apply Type</button>
+        </div>
+        <div id="dashChartsContainer"></div>
+      </div>
+
+      <!-- Trash view -->
+      <div id="view-trash" class="view">
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <button class="btn btn-danger" onclick="emptyTrash()">🗑 Empty All</button>
+          <button class="btn btn-outline" onclick="restoreAllTrash()">↩ Restore All</button>
+        </div>
+        <div id="trashContent"></div>
+      </div>
+    </div>
+
+    <!-- Mobile bottom tab bar -->
+    <div class="mobile-tabbar">
+      <div class="mobile-tabbar-inner">
+        <button class="mtab active" data-view="dashboard" onclick="switchView('dashboard')"><span class="mt-icon">📊</span><span class="mt-label">Dash</span></button>
+        <button class="mtab" data-view="board" onclick="switchView('board')"><span class="mt-icon">📋</span><span class="mt-label">Board</span></button>
+        <button class="mtab" data-view="timeline" onclick="switchView('timeline')"><span class="mt-icon">📅</span><span class="mt-label">Time</span></button>
+        <button class="mtab" data-view="analytics" onclick="switchView('analytics')"><span class="mt-icon">📈</span><span class="mt-label">Stats</span></button>
+        <button class="mtab" data-view="trash" onclick="switchView('trash')"><span class="mt-icon">🗑</span><span class="mt-label">Trash</span></button>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div class="footer-brand">⚗ Alkembic</div>
+      <div class="footer-stats">
+        <div>📋 <span id="fCards">0</span></div>
+        <div>✅ <span id="fDone">0</span></div>
+        <div>📊 <span id="fImports">0</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div id="autosaveIndicator" style="display:flex;align-items:center;gap:4px;font-family:'JetBrains Mono',monospace;font-size:0.66rem;color:var(--gr);">
+          <div class="autosave-dot"></div> AUTO
+        </div>
+        <div class="footer-clock" id="footerClock">--:--:--</div>
+      </div>
+    </footer>
+
+    <!-- Console bar -->
+    <div class="console-bar" id="consoleBar">
+      <div class="console-main">
+        <span style="font-family:'JetBrains Mono',monospace;color:var(--am);font-size:0.82rem;flex-shrink:0;">⚗ $</span>
+        <input type="text" class="console-input" id="consoleInput" placeholder="color:red; bg:#0a0f19; accent:#00e5ff; theme:light | help" onkeydown="handleConsoleKey(event)">
+        <button class="btn btn-sm" onclick="runConsole()">▶</button>
+        <button class="btn btn-sm btn-ghost" onclick="toggleConsoleLog()">LOG</button>
+      </div>
+      <div class="console-log" id="consoleLog"></div>
+    </div>
+  </div>
+
+  <!-- Create/Edit Card Modal -->
+  <div id="createCardModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <h3 style="color:var(--am); margin:0;" id="cardModalTitle">New Card</h3>
+        <button onclick="closeCreateCard()" style="background:none;border:none;color:var(--mu);font-size:1.5rem;cursor:pointer;line-height:1;">×</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div class="form-field form-grid-full"><label>Subject *</label><input type="text" id="cardSubject" class="form-input"></div>
+        <div class="form-field form-grid-full"><label>Description</label><textarea id="cardDesc" rows="2" class="form-input"></textarea></div>
+        <div class="form-field form-grid-full"><label>People (Name Role, comma)</label><input type="text" id="cardPeople" class="form-input" placeholder="Alice Dev, Bob PM"></div>
+        <div class="form-field form-grid-full"><label>Labels (comma)</label><input type="text" id="cardLabels" class="form-input" placeholder="backend, urgent"></div>
+        <div class="form-grid">
+          <div class="form-field"><label>Story Points</label><input type="number" id="cardPoints" min="1" max="21" class="form-input"></div>
+          <div class="form-field"><label>Progress %</label><input type="number" id="cardProgress" min="0" max="100" class="form-input"></div>
+          <div class="form-field"><label>Start Date</label><input type="date" id="cardStart" class="form-input"></div>
+          <div class="form-field"><label>End Date</label><input type="date" id="cardEnd" class="form-input"></div>
+          <div class="form-field"><label>Status</label><select id="cardStatus" class="form-input"><option value="todo">To Do</option><option value="in-progress">In Progress</option><option value="done">Done</option></select></div>
+          <div class="form-field"><label>Priority</label><select id="cardPriority" class="form-input"><option value="low">🟢 Low</option><option value="medium" selected>🟡 Medium</option><option value="high">🟠 High</option><option value="critical">🔴 Critical</option></select></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+          <button class="btn btn-ghost" onclick="closeCreateCard()">Cancel</button>
+          <button class="btn" id="cardSaveBtn" onclick="saveKanbanCard()">Create</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- View Card Modal -->
+  <div id="viewCardModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div style="font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;color:var(--am);" id="viewCardTitle">Card</div>
+        <button onclick="closeViewCard()" style="background:none;border:none;color:var(--mu);font-size:1.5rem;cursor:pointer;line-height:1;">×</button>
+      </div>
+      <div id="viewCardContent"></div>
+      <hr style="border:none;border-top:1px solid var(--bd);margin:16px 0;">
+      <div><label style="font-size:0.74rem;color:var(--mu);font-family:'JetBrains Mono',monospace;">Add Comment</label><div style="display:flex;gap:8px; margin-top:6px;"><input type="text" id="commentInput" placeholder="Write a comment..." class="form-input" style="flex:1;"><button class="btn btn-sm" onclick="addComment()">Post</button></div></div>
+      <div id="commentsList" style="margin-top:12px;"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:16px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;"><button class="btn btn-sm" id="viewEditBtn">✏️ Edit</button><button class="btn btn-sm btn-outline" id="viewCloneBtn">📋 Clone</button></div>
+        <div style="display:flex;gap:8px;"><button class="btn btn-sm btn-ghost" onclick="closeViewCard()">Close</button><button class="btn btn-sm btn-danger" id="viewDeleteBtn">🗑 Delete</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-overlay hidden"><div class="modal-content" id="settingsContent"></div></div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcutsModal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <h3>⌨️ Keyboard Shortcuts</h3>
+      <table style="width:100%"><tr><td style="color:var(--am);">/</td><td>Focus search</td></tr><tr><td style="color:var(--am);">Esc</td><td>Close modal / cancel range</td></tr><tr><td style="color:var(--am);">Ctrl+S</td><td>Save workspace</td></tr><tr><td style="color:var(--am);">N</td><td>New card (when not in input)</td></tr><tr><td style="color:var(--am);">Ctrl+F</td><td>Open Super Console</td></tr></table>
+      <button class="btn btn-sm" onclick="closeModal('shortcutsModal')">Close</button>
+    </div>
+  </div>
+
+  <!-- Toast container (for dynamic notifications) -->
+  <div id="toastContainer" style="position:fixed; bottom:80px; right:20px; z-index:10002;"></div>
+
+  <script>
+    // Ensure all modules load correctly
+    window.addEventListener('DOMContentLoaded', () => {
+      // Initialize app
+      if (typeof renderSetupScreen === 'function') renderSetupScreen();
+      if (typeof initEnhancedConsole === 'function') initEnhancedConsole();
+    });
+  </script>
+</body>
+</html>
